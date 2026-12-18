@@ -25,6 +25,14 @@
       width: 85%;
       max-width: 340px;
     }
+    .stan-title {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #60a5fa;
+      margin-bottom: 12px;
+      font-weight: bold;
+    }
     .badges {
       display: flex;
       justify-content: center;
@@ -127,6 +135,7 @@
 
   <!-- EKRAN 2: Glavna kontrola -->
   <div id="controlCard" class="card hidden">
+    <div id="stanHeader" class="stan-title">Garaža</div>
     <div class="badges">
       <div id="connStatus" class="status-badge">Server: Učitavanje...</div>
       <div id="devStatus" class="status-badge">Uređaj: Čekam...</div>
@@ -138,11 +147,21 @@
   </div>
 
   <script>
-    // 1. Preuzimanje i čuvanje tokena iz URL-a ako postoji
+    // 1. Čitanje parametara iz URL hash-a (#token=...&stan=...)
     let token = localStorage.getItem('flespi_stanar_token');
-    if (window.location.hash.includes('token=')) {
-      token = window.location.hash.split('token=')[1].split('&')[0].trim();
-      localStorage.setItem('flespi_stanar_token', token);
+    let stanOznaka = localStorage.getItem('flespi_stan_oznaka') || 'nepoznat';
+
+    if (window.location.hash.length > 1) {
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+      if (hashParams.get('token')) {
+        token = hashParams.get('token').trim();
+        localStorage.setItem('flespi_stanar_token', token);
+      }
+      if (hashParams.get('stan')) {
+        stanOznaka = hashParams.get('stan').trim();
+        localStorage.setItem('flespi_stan_oznaka', stanOznaka);
+      }
+      // Brišemo parametre iz adresne linije pregledača
       history.replaceState(null, null, window.location.pathname);
     }
 
@@ -150,7 +169,6 @@
     const controlCard = document.getElementById('controlCard');
     let lockedDeviceId = localStorage.getItem('flespi_locked_client_v2');
 
-    // Provera da li je uređaj već registrovan
     if (!lockedDeviceId) {
       setupCard.classList.remove('hidden');
     } else {
@@ -167,7 +185,6 @@
         .replace(/[^a-zA-Z0-9]/g, '');
     }
 
-    // Trajno zaključavanje oba polja na ovom telefonu
     window.registerDevice = function() {
       const rawUser = document.getElementById('userNameInput').value.trim();
       const rawDevice = document.getElementById('deviceModelInput').value.trim();
@@ -203,6 +220,7 @@
     };
 
     function loadMqttLibrary() {
+      document.getElementById('stanHeader').textContent = 'Garaža • ' + stanOznaka;
       document.getElementById('deviceIdDisplay').textContent = 'ID: ' + lockedDeviceId;
 
       const s = document.createElement('script');
@@ -236,7 +254,7 @@
       if (!token) {
         connEl.textContent = 'Nedostaje token';
         connEl.className = 'status-badge error';
-        debugEl.textContent = 'Otvori link sa #token=TVOJ_TOKEN na kraju.';
+        debugEl.textContent = 'Otvori link sa #token=TVOJ_TOKEN&stan=box3 na kraju.';
         return;
       }
 
@@ -290,33 +308,28 @@
             devEl.className = 'status-badge error';
           }
         }
-
-        if (topic === TOPIC_STATUS) {
-          try {
-            const data = JSON.parse(payload);
-            if (data.output === true) {
-              stateEl.textContent = 'Status: UKLJUČENO';
-              btnEl.classList.add('active-on');
-            } else {
-              stateEl.textContent = 'Status: ISKLJUČENO';
-              btnEl.classList.remove('active-on');
-            }
-          } catch (e) {
-            debugEl.textContent = 'JSON greška: ' + e.message;
-          }
-        }
-      });
-
-        window.sendCommand = function() {
-        client.publish(TOPIC_CMD, 'toggle', {}, (err) => {
-          if (err) {
-            debugEl.textContent = 'Greška slanja: ' + err.message;
-          } else {
-            client.publish(TOPIC_LOG, lockedDeviceId);
-          }
-        });
-      };
-    }
-  </script>
-</body>
-</html>
+if (topic === TOPIC_STATUS) {
+try {
+const data = JSON.parse(payload);
+if (data.output === true) {
+stateEl.textContent = 'Status: UKLJUČENO';
+btnEl.classList.add('active-on');
+} else {
+stateEl.textContent = 'Status: ISKLJUČENO';
+btnEl.classList.remove('active-on');
+}
+} catch (e) {
+debugEl.textContent = 'JSON greška: ' + e.message;
+}
+}
+});
+window.sendCommand = function() {
+client.publish(TOPIC_CMD, 'toggle', {}, (err) => {
+if (err) {
+debugEl.textContent = 'Greška slanja: ' + err.message;
+} else {
+client.publish(TOPIC_LOG, ${stanOznaka} | ${lockedDeviceId});
+}
+});
+};
+}
